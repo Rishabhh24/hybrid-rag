@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hybrid-rag · search</title>
+<meta name="color-scheme" content="light dark">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --border: #e3e3de; --text: #1c1c1a;
+    --muted: #6b6b66; --accent: #2f5bd3; --accent-text: #ffffff; --accent-soft: #e8eefc;
+    --good: #1f7a4d; --bad: #b4432c; --mark: #fff1b8; --chip: #f0f0ec;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 2px 8px rgba(0,0,0,.04);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141413; --surface: #1d1d1b; --border: #33332f; --text: #ececea;
+      --muted: #9b9b95; --accent: #7a9bf0; --accent-text: #0f1422; --accent-soft: #232a3d;
+      --good: #5cc290; --bad: #ee8a73; --mark: #5a4a12; --chip: #2a2a27;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 20px 64px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+           flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+  h1 span { color: var(--muted); font-weight: 400; }
+  .links { font-size: 13px; display: flex; gap: 14px; }
+  .pipeline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px;
+              color: var(--muted); margin-bottom: 16px; }
+  .pipeline .stage { background: var(--chip); border-radius: 6px; padding: 2px 8px;
+                     color: var(--text); font-family: var(--mono); font-size: 12px; }
+  .pipeline .arrow { opacity: .6; }
+
+  form { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+         padding: 12px; box-shadow: var(--shadow); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .q { flex: 1 1 320px; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px;
+       border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
+       color: var(--text); }
+  .q:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  label.k { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  select { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--border);
+           background: var(--bg); color: var(--text); }
+  button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 8px;
+           border: 1px solid var(--border); background: var(--surface); color: var(--text);
+           cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible, select:focus-visible, .linklike:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border);
+        border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--bg); }
+  .spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent;
+             border-radius: 50%; animation: spin .7s linear infinite; display: none; }
+  .busy .spinner { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+
+  .status { font-size: 13px; color: var(--muted); margin: 18px 2px 10px; min-height: 20px;
+            display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .status b { color: var(--text); font-weight: 600; }
+  .notice { border: 1px solid var(--border); border-left: 4px solid var(--bad);
+            background: var(--surface); border-radius: 8px; padding: 12px 14px; margin: 14px 0; }
+  .notice.info { border-left-color: var(--accent); }
+  .notice code { font-family: var(--mono); font-size: 13px; }
+
+  .answer { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+            padding: 16px 18px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .answer h2, .results h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+                            color: var(--muted); margin: 0 0 8px; }
+  .answer .text { font-size: 16px; white-space: pre-wrap; }
+  .answer ol { margin: 12px 0 0; padding-left: 22px; font-size: 13.5px; }
+  .answer li { margin: 6px 0; color: var(--muted); }
+  .answer li q { color: var(--text); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+          padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--shadow);
+          transition: border-color .3s; scroll-margin-top: 16px; }
+  .card.flash { border-color: var(--accent); }
+  .card-head { display: flex; gap: 12px; align-items: baseline; }
+  .pos { font-family: var(--mono); font-size: 13px; color: var(--muted); min-width: 22px; }
+  .title { font-weight: 600; font-size: 15.5px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .id { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .score { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .trail { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 8px 0 0 34px; }
+  .chip { font-size: 12px; background: var(--chip); border-radius: 6px; padding: 1px 7px;
+          font-family: var(--mono); white-space: nowrap; }
+  .chip b { font-weight: 700; }
+  .chip.final { background: var(--accent-soft); color: var(--accent); }
+  .chip.missing { opacity: .55; }
+  .move { font-size: 12px; font-family: var(--mono); margin-left: 4px; }
+  .move.up { color: var(--good); } .move.down { color: var(--bad); }
+  .body { margin: 8px 0 0 34px; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; }
+  mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0 34px; font-size: 12px;
+          color: var(--muted); }
+  .meta span { border: 1px solid var(--border); border-radius: 6px; padding: 0 6px; }
+  .linklike { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 500;
+              font-size: 13px; cursor: pointer; }
+  details.raw { margin-top: 18px; font-size: 13px; }
+  details.raw summary { cursor: pointer; color: var(--muted); }
+  details.raw pre { background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+                    padding: 12px; overflow: auto; max-height: 420px; font-size: 12px; }
+  .intro { color: var(--muted); font-size: 14px; margin: 4px 2px; max-width: 640px; }
+  .intro code { font-family: var(--mono); font-size: 12.5px; background: var(--chip);
+                border-radius: 4px; padding: 1px 5px; color: var(--text); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (max-width: 560px) {
+    .trail, .body, .meta { margin-left: 0; }
+    .row button { flex: 1; justify-content: center; }
+    .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>hybrid-rag <span>search</span></h1>
+    <nav class="links"><a href="docs">API docs</a><a href="health">health</a></nav>
+  </header>
+  <div class="pipeline" id="pipeline" aria-label="Configured pipeline"></div>
+
+  <form id="form" role="search">
+    <div class="row">
+      <label class="sr-only" for="q">Query</label>
+      <input class="q" id="q" name="q" type="search" autocomplete="off" maxlength="4000"
+             placeholder="Ask a question or search for an error code…" required autofocus>
+      <label class="k" for="k">Top
+        <select id="k" name="k">
+          <option>3</option><option selected>5</option><option>10</option><option>20</option>
+        </select>
+      </label>
+      <button class="primary" id="btn-search" type="submit" data-mode="search">
+        <span class="spinner" aria-hidden="true"></span>Search</button>
+      <button id="btn-answer" type="button" data-mode="answer">
+        <span class="spinner" aria-hidden="true"></span>Answer</button>
+    </div>
+    <div class="hint"><kbd>/</kbd> focus · <kbd>Enter</kbd> search ·
+      <kbd id="mod-key">Ctrl</kbd>+<kbd>Enter</kbd> answer</div>
+  </form>
+
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+  <div id="notices"></div>
+  <p class="intro" id="intro">Each result shows the rank every stage gave it, for example
+    <code>bm25 #7 → dense #1 → rrf #2 → heuristic #1</code>, so you can see what fusion and
+    reranking changed. <span id="intro-answer"><b>Answer</b> also writes a reply from the top passages, with citations.</span></p>
+  <section class="answer" id="answer" hidden aria-labelledby="answer-h">
+    <h2 id="answer-h">Answer</h2>
+    <div class="text" id="answer-text"></div>
+    <ol id="citations"></ol>
+  </section>
+  <section class="results" id="results" aria-label="Results"></section>
+  <details class="raw" id="raw" hidden><summary>Raw JSON response</summary><pre id="raw-pre"></pre></details>
+</div>
+
+<script>
+"use strict";
+// Every piece of indexed content is untrusted: it is only ever inserted with textContent.
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+};
+const SNIPPET = 320;
+const STOP = new Set("the and for are was with that this from what why how does did can not you your have has into when where which who will about".split(" "));
+let info = null, controller = null;
+
+if (/Mac|iPhone|iPad/.test(navigator.platform)) $("mod-key").textContent = "⌘";
+
+async function loadInfo() {
+  try {
+    const r = await fetch("health");
+    info = await r.json();
+  } catch (e) {
+    notice("Could not reach the server.", "error");
+    return;
+  }
+  const p = $("pipeline");
+  p.replaceChildren();
+  const stages = [];
+  let retr = info.retriever || "retriever";
+  if (info.components && info.components.length)
+    retr += " (" + (info.fusion ? info.fusion + ": " : "") + info.components.join(" + ") + ")";
+  if (info.chunker) stages.push(info.chunker);
+  stages.push(retr);
+  if (info.reranker) stages.push(info.reranker);
+  if (info.generator) stages.push(info.generator);
+  stages.forEach((s, i) => {
+    if (i) p.append(el("span", "arrow", "→"));
+    p.append(el("span", "stage", s));
+  });
+  p.append(el("span", null, "· " + Number(info.documents).toLocaleString() + " indexed · v" + info.version));
+  if (!info.generator) {
+    const b = $("btn-answer");
+    b.disabled = true;
+    b.title = "No generator configured: add a `generator:` section to the pipeline config";
+    $("intro-answer").hidden = true;
+  }
+  if (!info.documents) {
+    notice("The index is empty. Add documents with POST /index (see the API docs), " +
+           "or start the server with --dataset.", "info");
+  }
+}
+
+function notice(msg, kind) {
+  const n = el("div", "notice" + (kind === "info" ? " info" : ""));
+  n.setAttribute("role", kind === "info" ? "note" : "alert");
+  n.textContent = msg;
+  $("notices").append(n);
+}
+
+function errorMessage(body, status) {
+  if (body && typeof body.detail === "string") return body.detail;
+  if (body && Array.isArray(body.detail))
+    return body.detail.map((d) => (d.loc ? d.loc.slice(1).join(".") + ": " : "") + d.msg).join("; ");
+  return "Request failed (HTTP " + status + ")";
+}
+
+function queryTerms(q) {
+  const seen = new Set();
+  return q.toLowerCase().split(/[^\p{L}\p{N}_-]+/u)
+    .filter((t) => t.length >= 3 && !STOP.has(t) && !seen.has(t) && seen.add(t));
+}
+
+// Append text to `node`, wrapping case-insensitive matches of `terms` in <mark>.
+function highlight(node, text, terms) {
+  if (!terms.length) { node.append(text); return; }
+  const esc = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  // match at word starts only, so "eviction" does not light up inside "noeviction"
+  // (a captured prefix instead of a lookbehind, which older Safari lacks)
+  const re = new RegExp("(^|[^\\p{L}\\p{N}_])(" + esc.join("|") + ")", "giu");
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    const start = m.index + m[1].length;
+    if (start > last) node.append(text.slice(last, start));
+    node.append(el("mark", null, m[2]));
+    last = start + m[2].length;
+  }
+  if (last < text.length) node.append(text.slice(last));
+}
+
+function fmtScore(x) {
+  if (typeof x !== "number") return "";
+  return Math.abs(x) >= 100 || (x !== 0 && Math.abs(x) < 0.001) ? x.toExponential(2) : x.toFixed(3);
+}
+
+function renderTrail(r, pos) {
+  const trail = el("div", "trail");
+  trail.setAttribute("aria-label", "Rank at each stage");
+  // every first-stage component is listed; ones the result did not come from show "—"
+  const uniq = [...new Set([...((info && info.components) || []), ...Object.keys(r.ranks || {})])];
+  uniq.forEach((s, i) => {
+    const rank = r.ranks ? r.ranks[s] : undefined;
+    const isFinal = i === uniq.length - 1 && rank != null;
+    const chip = el("span", "chip" + (isFinal ? " final" : "") + (rank == null ? " missing" : ""));
+    chip.append(s + " ");
+    chip.append(el("b", null, rank == null ? "—" : "#" + rank));
+    chip.title = rank == null ? s + ": not in this retriever's candidates"
+                              : s + " rank " + rank + (r.scores && s in r.scores ? " · score " + fmtScore(r.scores[s]) : "");
+    if (i) trail.append(el("span", "arrow", "→"));
+    trail.append(chip);
+  });
+  // movement caused by reranking: rank before the last stage vs. final position
+  const ranked = Object.keys(r.ranks || {});
+  if (info && info.reranker && ranked.length >= 2) {
+    const before = r.ranks[ranked[ranked.length - 2]];
+    const delta = before - pos;
+    if (delta) {
+      const m = el("span", "move " + (delta > 0 ? "up" : "down"),
+                   (delta > 0 ? "▲" : "▼") + Math.abs(delta));
+      m.title = "Moved " + (delta > 0 ? "up " : "down ") + Math.abs(delta) + " after reranking";
+      trail.append(m);
+    }
+  }
+  return trail;
+}
+
+function renderResult(r, pos, terms) {
+  const card = el("article", "card");
+  card.id = "doc-" + r.id;
+  const head = el("div", "card-head");
+  head.append(el("span", "pos", pos + "."));
+  const title = (r.metadata && r.metadata.title) || "";
+  const t = el("div", "title");
+  highlight(t, title || r.id, terms);
+  head.append(t);
+  if (title) head.append(el("span", "id", r.id));
+  head.append(el("span", "score", fmtScore(r.score)));
+  card.append(head, renderTrail(r, pos));
+
+  if (typeof r.text === "string" && r.text.trim()) {
+    const full = r.text.trim();
+    const short = full.length > SNIPPET ? full.slice(0, SNIPPET).replace(/\s+\S*$/, "") + "…" : full;
+    const body = el("div", "body");
+    highlight(body, short, terms);
+    card.append(body);
+    if (short !== full) {
+      const more = el("button", "linklike", "Show full text");
+      more.type = "button";
+      more.setAttribute("aria-expanded", "false");
+      more.addEventListener("click", () => {
+        const open = more.getAttribute("aria-expanded") === "true";
+        body.replaceChildren();
+        highlight(body, open ? short : full, terms);
+        more.textContent = open ? "Show full text" : "Show less";
+        more.setAttribute("aria-expanded", String(!open));
+      });
+      const wrap = el("div", "meta");
+      wrap.append(more);
+      card.append(wrap);
+    }
+  }
+  const metaEntries = Object.entries(r.metadata || {})
+    .filter(([k, v]) => k !== "title" && v != null && v !== "" && typeof v !== "object").slice(0, 6);
+  if (metaEntries.length) {
+    const meta = el("div", "meta");
+    for (const [k, v] of metaEntries) {
+      const s = String(v);
+      meta.append(el("span", null, k + ": " + (s.length > 40 ? s.slice(0, 40) + "…" : s)));
+    }
+    card.append(meta);
+  }
+  return card;
+}
+
+function renderAnswer(ans, resultIds) {
+  const box = $("answer");
+  if (!ans) { box.hidden = true; return; }
+  $("answer-text").textContent = ans.text;
+  const ol = $("citations");
+  ol.replaceChildren();
+  for (const c of ans.citations || []) {
+    const li = el("li");
+    const label = c.title || c.doc_id;
+    if (resultIds.has(c.doc_id)) {
+      const b = el("button", "linklike", label);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        const card = document.getElementById("doc-" + c.doc_id);
+        if (!card) return;
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        card.classList.add("flash");
+        setTimeout(() => card.classList.remove("flash"), 1200);
+      });
+      li.append(b);
+    } else {
+      li.append(label);
+    }
+    if (c.cited_text) { li.append(" — "); li.append(el("q", null, c.cited_text.trim())); }
+    ol.append(li);
+  }
+  box.hidden = false;
+}
+
+function renderStatus(data) {
+  const s = $("status");
+  s.replaceChildren();
+  const head = el("span");
+  head.append("Top ", el("b", null, String(data.results.length)), " of ",
+              el("b", null, String(data.candidates)), " candidates");
+  s.append(head);
+  const timings = Object.entries(data.timings_ms || {})
+    .sort((a, b) => (a[0] === "total") - (b[0] === "total"));  // total last
+  for (const [k, v] of timings) s.append(el("span", null, k + " " + v.toFixed(1) + " ms"));
+}
+
+function setBusy(mode, busy) {
+  for (const b of [$("btn-search"), $("btn-answer")]) {
+    b.classList.toggle("busy", busy && b.dataset.mode === mode);
+    if (b.id === "btn-answer" && info && !info.generator) continue;
+    b.disabled = busy;
+  }
+  $("results").setAttribute("aria-busy", String(busy));
+}
+
+async function run(mode) {
+  const q = $("q").value.trim();
+  if (!q) { $("q").focus(); return; }
+  const k = Number($("k").value);
+  if (mode === "answer" && info && !info.generator) mode = "search";
+  history.replaceState(null, "", "?" + new URLSearchParams({ q, k, mode }).toString());
+
+  if (controller) controller.abort();
+  controller = new AbortController();
+  $("notices").replaceChildren();
+  setBusy(mode, true);
+  $("status").textContent = mode === "answer" ? "Searching and generating an answer…" : "Searching…";
+  try {
+    const r = await fetch(mode, {
+      method: "POST", signal: controller.signal,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: q, rerank_k: k }),
+    });
+    let data = null;
+    try { data = await r.json(); } catch (_) { /* non-JSON error page */ }
+    if (!r.ok) throw new Error(errorMessage(data, r.status));
+    render(data, mode, q);
+  } catch (e) {
+    if (e.name === "AbortError") return;
+    $("status").textContent = "";
+    notice(e.message || String(e), "error");
+  } finally {
+    setBusy(mode, false);
+  }
+}
+
+function render(data, mode, q) {
+  $("intro").hidden = true;
+  const terms = queryTerms(q);
+  renderStatus(data);
+  const ids = new Set(data.results.map((r) => r.id));
+  renderAnswer(mode === "answer" ? data.answer : null, ids);
+  const list = $("results");
+  list.replaceChildren();
+  if (!data.results.length) {
+    list.append(el("p", "empty", "No results. Try different wording, or check what is indexed."));
+  } else {
+    list.append(el("h2", null, "Passages"));
+    data.results.forEach((r, i) => list.append(renderResult(r, i + 1, terms)));
+  }
+  $("raw-pre").textContent = JSON.stringify(data, null, 2);
+  $("raw").hidden = false;
+}
+
+$("form").addEventListener("submit", (e) => { e.preventDefault(); run("search"); });
+$("btn-answer").addEventListener("click", () => run("answer"));
+$("q").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); run("answer"); }
+});
+document.addEventListener("keydown", (e) => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if (e.key === "/" && !typing) { e.preventDefault(); $("q").focus(); $("q").select(); }
+});
+
+loadInfo().then(() => {
+  const params = new URLSearchParams(location.search);
+  const k = params.get("k");
+  if (k && [...$("k").options].some((o) => o.value === k)) $("k").value = k;
+  if (params.get("q")) {
+    $("q").value = params.get("q");
+    run(params.get("mode") === "answer" ? "answer" : "search");
+  }
+});
+</script>
+</body>
+</html>
