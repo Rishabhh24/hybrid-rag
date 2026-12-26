@@ -16,3 +16,15 @@ jobs:
       - run: python scripts/download_models.py   # so the live demo is tested with its real models
       - run: pytest -m "not models and not llm"
       - run: python benchmarks/run_benchmark.py
+
+  live-demo:                             # the demo's tests on the exact packages Vercel installs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --no-deps -r requirements-demo.txt .
+      - run: pip install pytest httpx
+      - run: python scripts/download_models.py
+      - run: pytest tests/test_demo.py

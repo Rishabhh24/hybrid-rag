@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastapi",
-  "installCommand": "uv pip install \".[api,onnx]\"",
+  "installCommand": "uv pip install --no-deps -r requirements-demo.txt .",
   "buildCommand": "python scripts/download_models.py",
   "functions": {
     "app.py": {

@@ -57,7 +57,9 @@ site is read-only (`create_app(pipeline, read_only=True)` leaves out `POST /inde
 when nothing in the library is close to the question.
 
 **Deploying:** import the repository at [vercel.com/new](https://vercel.com/new) and press Deploy.
-[vercel.json](vercel.json) holds all the settings, and every later push to `main` redeploys.
+[vercel.json](vercel.json) holds all the settings, and every later push to `main` redeploys. Vercel
+installs the exact packages in [requirements-demo.txt](requirements-demo.txt), which keep the site
+under its 225 MB limit.
 
 ## Install
 
