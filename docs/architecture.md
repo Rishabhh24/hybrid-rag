@@ -32,6 +32,7 @@ flowchart LR
 | `mock.py` | deterministic synthetic corpus + graded qrels + query kinds; BEIR / Markdown writers; `load_dataset` |
 | `chunking.py` | `FixedSizeChunker`, `SentenceChunker`, `RecursiveChunker` - chunks keep `parent_id` |
 | `embeddings.py` | `Embedder` protocol, `HashingEmbedder` (offline), `SentenceTransformerEmbedder`, `CachedEmbedder` |
+| `onnx_models.py` | `OnnxEmbedder`, `OnnxCrossEncoderReranker`: the BGE and MiniLM models without PyTorch |
 | `retrievers/` | `BM25Retriever` (Okapi / BM25+ / BM25L), `DenseRetriever` (flat or FAISS), `HybridRetriever` |
 | `fusion.py` | RRF, weighted, DBSF, CombSUM, CombMNZ + normalisers |
 | `rerankers/` | heuristic, cross-encoder, ColBERT, LLM pointwise/listwise, MMR, HTTP (TEI), cascade, ensemble |
@@ -41,6 +42,7 @@ flowchart LR
 | `factory.py` | build any pipeline from YAML (`configs/`) |
 | `evaluation/` | metrics (nDCG, MRR, recall, precision, MAP, hit rate), BEIR loader, evaluator, per-group breakdown, paired bootstrap |
 | `api.py`, `cli.py`, `web/index.html` | FastAPI service, `hybrid-rag` CLI, and the dependency-free search page served at `/` |
+| `app.py`, `public/index.html` (repository root) | the public demo site: a read-only app around `configs/demo.yaml`, plus the page it serves |
 
 ## Design decisions
 

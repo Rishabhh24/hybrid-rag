@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hybrid RAG search: live demo</title>
+<meta name="description" content="Ask an engineering question in your own words and see how keyword search, meaning search and a reranker find the right article together.">
+<meta property="og:title" content="Hybrid RAG search: live demo">
+<meta property="og:description" content="Ask an engineering question in your own words and see how keyword search, meaning search and a reranker find the right article together.">
+<meta property="og:type" content="website">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315171c'/%3E%3Crect x='7' y='7' width='18' height='5' rx='1' fill='%23ffe45c'/%3E%3Crect x='7' y='15' width='13' height='3' rx='1' fill='%239aa1b0'/%3E%3Crect x='7' y='21' width='15' height='3' rx='1' fill='%239aa1b0'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #fff; --ink: #15171c; --muted: #5a6070; --line: #dcdfe6;
+    --marker: #ffe45c; --on-marker: #15171c; --focus: #2f62ea;
+    --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --reading: Charter, "Bitstream Charter", "Sitka Text", Cambria, "Noto Serif", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #15171c; --ink: #eceef2; --muted: #a4abb9; --line: #333844;
+            --marker: #f0cf45; --focus: #8fb0ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 var(--ui); }
+  .page { max-width: 760px; margin: 0 auto; padding: 24px 20px 56px; }
+  h1, h2, h3, p, ol { margin: 0; }
+  ol { padding: 0; list-style: none; }
+  a { color: inherit; text-underline-offset: 3px; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .small { font-size: 15px; color: var(--muted); }
+
+  header { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; }
+  header strong { font-weight: 650; }
+  h1 { margin-top: 56px; font-size: clamp(30px, 6vw, 42px); line-height: 1.12;
+       letter-spacing: -.022em; font-weight: 720; text-wrap: balance; }
+  .lead { margin-top: 14px; max-width: 60ch; color: var(--muted); }
+
+  form { display: flex; margin-top: 28px; border: 2px solid var(--ink); border-radius: 10px; }
+  form:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+  input { flex: 1; min-width: 0; padding: 13px 14px; border: 0; background: none; font-size: 18px; }
+  input:focus-visible { outline: none; }
+  input::placeholder { color: var(--muted); opacity: 1; }
+  form button { margin: -2px -2px -2px 0; padding: 0 22px; border: 0; border-radius: 0 10px 10px 0;
+                background: var(--ink); color: var(--paper); font-weight: 600; cursor: pointer; }
+
+  .examples { margin-top: 18px; }
+  .examples div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .examples button { display: flex; flex-direction: column; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px;
+                     background: none; text-align: left; line-height: 1.35; cursor: pointer; }
+  .examples button:hover { border-color: var(--ink); }
+  .examples small { margin-top: 2px; font-size: 15px; color: var(--muted); }
+
+  #status { min-height: 24px; margin-top: 28px; scroll-margin-top: 16px; }
+  #results[aria-busy="true"] { opacity: .45; }
+  #results h2 { margin-top: 4px; font-size: 25px; line-height: 1.3; letter-spacing: -.012em; }
+  .passage { margin-top: 10px; font: 19px/1.6 var(--reading); }
+  .none { margin-top: 8px; max-width: 60ch; }
+  /* The signature: one article, marked with the same highlighter wherever it appears. */
+  mark { padding: 0 .18em; margin: 0 -.18em; color: var(--on-marker);
+         background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 100% 100%;
+         -webkit-box-decoration-break: clone; box-decoration-break: clone;
+         animation: sweep .5s ease-out; }
+  @keyframes sweep { from { background-size: 0 100%; } }
+  @media (prefers-reduced-motion: reduce) { mark { animation: none; } }
+  details { border-top: 1px solid var(--line); padding: 9px 0; }
+  details:last-of-type { border-bottom: 1px solid var(--line); }
+  summary { margin-left: 1.15em; list-style-position: outside; cursor: pointer; }
+  .next { margin: 20px 0 6px; }
+  details p { margin: 6px 0 4px; font: 17px/1.6 var(--reading); }
+
+  .why { margin-top: 36px; }
+  h3 { font-size: 17px; }
+  .why > p { margin-top: 4px; }
+  .methods { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 18px; }
+  .methods section { border-top: 2px solid var(--ink); padding-top: 10px; }
+  .methods ol { margin-top: 10px; }
+  .methods li { display: grid; grid-template-columns: 2.1em 1fr; padding: 4px 0; line-height: 1.4; }
+  .methods li > span:first-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .methods .later { margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--line); }
+
+  .how { margin-top: 52px; border-top: 1px solid var(--line); padding-top: 28px; }
+  .how h2 { font-size: 20px; letter-spacing: -.01em; }
+  .how ol { counter-reset: step; margin-top: 14px; }
+  .how li { counter-increment: step; display: grid; grid-template-columns: 2.1em 1fr; margin-top: 12px; }
+  .how li::before { content: counter(step) "."; color: var(--muted); }
+  .how > p { margin-top: 20px; }
+  footer { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 16px; }
+
+  @media (max-width: 560px) {
+    h1 { margin-top: 32px; }
+    form button { padding: 0 16px; }
+    .examples button { padding: 9px 11px; font-size: 16px; }
+    .methods { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <strong>Hybrid RAG</strong>
+    <a href="https://github.com/Rishabhh24/hybrid-rag">Code on GitHub</a>
+  </header>
+
+  <main>
+    <h1>Ask an engineering question in your own words</h1>
+    <p class="lead">This search engine covers 44 short articles on databases, Kubernetes, Python,
+      security and more. It can find the right one even when your words aren't in it.</p>
+
+    <form role="search">
+      <input name="q" type="text" required maxlength="300" autocomplete="off" enterkeyhint="search"
+             aria-label="Your question" placeholder="Type a question">
+      <button>Search</button>
+    </form>
+
+    <div class="examples">
+      <p class="small">Or try one of these:</p>
+      <div>
+        <button type="button" data-q="Customers are being billed twice">Customers are being billed twice
+          <small>Everyday wording</small></button>
+        <button type="button" data-q="exit code 137">exit code 137
+          <small>An exact error code</small></button>
+        <button type="button" data-q="kuberntes autoscalr">kuberntes autoscalr
+          <small>Typos, on purpose</small></button>
+        <button type="button" data-q="Best pizza in New York">Best pizza in New York
+          <small>Not in the library</small></button>
+      </div>
+    </div>
+
+    <p class="small" id="status" role="status"></p>
+    <div id="results"></div>
+    <noscript><p>Searching needs JavaScript, which is turned off in this browser.</p></noscript>
+
+    <section class="how">
+      <h2>How it works</h2>
+      <ol>
+        <li><span><strong>Keyword search</strong> looks for the words you typed. It is good at names and
+          error codes. <span class="small">(BM25)</span></span></li>
+        <li><span><strong>Meaning search</strong> compares what your question says with what each article
+          says, so different wording and typos matter less.
+          <span class="small">(BGE-small embeddings)</span></span></li>
+        <li><span><strong>Reranking</strong> merges the two lists. A second model then reads your question
+          next to each of the closest articles and sets the final order.
+          <span class="small">(MiniLM cross-encoder)</span></span></li>
+      </ol>
+      <p>On SciFact, a public test set of 5,183 research abstracts, combining both kinds of search put
+        97% of the relevant papers in the top 100 results. Keyword search alone managed 87%.
+        <a href="https://github.com/Rishabhh24/hybrid-rag#benchmarks">See the benchmarks</a></p>
+      <p>Results here are quoted word for word from the library. The full project can also have
+        Claude write an answer that cites its sources.</p>
+    </section>
+  </main>
+
+  <footer class="small">Built by Rishab Lakhotra. <a href="docs">API docs</a></footer>
+</div>
+
+<script>
+"use strict";
+const form = document.querySelector("form");
+const input = form.elements.q;
+const status = document.getElementById("status");
+const results = document.getElementById("results");
+let current = null;   // the search in flight; a newer one cancels it
+
+// Text always goes in through textContent, never as HTML.
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function explain({ keyword, meaning, final: [best] }) {
+  const k = best.keyword_rank, m = best.meaning_rank;
+  if (k === 1 && m === 1) return "Both kinds of search put this article first.";
+  if (m === 1 && !keyword.length) return "Keyword search found nothing. Meaning search put this article first.";
+  if (m === 1) return `Keyword search would have shown “${keyword[0].title}” first. Meaning search put this article on top.`;
+  if (k === 1) return `Meaning search would have shown “${meaning[0].title}” first. Keyword search put this article on top.`;
+  return "Neither kind of search put this article first. The reranker did, after reading the closest ones.";
+}
+
+function method(name, note, top, rank, best) {
+  const row = (n, title, id, cls = "") => el("li", { className: cls },
+    el("span", { textContent: n }), el("span", {}, id === best.id ? el("mark", { textContent: title }) : title));
+  const list = el("ol", {}, ...top.map((a, i) => row(i + 1, a.title, a.id)));
+  if (rank > top.length) list.append(row(rank, best.title, best.id, "later"));
+  if (!top.length) list.append(el("li", {}, el("span", { textContent: "–" }), "Nothing found"));
+  return el("section", {}, el("h3", { textContent: name }), el("p", { className: "small", textContent: note }), list);
+}
+
+function render(data) {
+  if (!data.final.length) {
+    status.textContent = `Searched ${data.articles} articles.`;
+    results.replaceChildren(
+      el("h2", { textContent: "Nothing in the library covers that" }),
+      el("p", { className: "none", textContent:
+        "The closest article was too far from your question, so it isn't shown. Try asking about " +
+        "databases, Kubernetes, Python, caching, security, monitoring or search." }));
+    return;
+  }
+  const [best, ...rest] = data.final;
+  status.textContent = `Best match out of ${data.articles} articles, found in ${data.ms} ms`;
+  results.replaceChildren(
+    el("h2", {}, el("mark", { textContent: best.title })),
+    el("p", { className: "passage", textContent: best.text }),
+    ...(rest.length ? [el("p", { className: "small next", textContent: "Next closest" })] : []),
+    ...rest.map((a) => el("details", {},
+      el("summary", { textContent: a.title }), el("p", { textContent: a.text }))),
+    el("div", { className: "why" },
+      el("h3", { textContent: "What each kind of search found on its own" }),
+      el("p", { textContent: explain(data) }),
+      el("div", { className: "methods" },
+        method("Keyword search", "Same words", data.keyword, best.keyword_rank, best),
+        method("Meaning search", "Same idea", data.meaning, best.meaning_rank, best))));
+}
+
+async function search(q) {
+  input.value = q;
+  current?.abort();
+  const request = current = new AbortController();
+  results.setAttribute("aria-busy", "true");
+  status.textContent = "Searching…";
+  const slow = setTimeout(() => {
+    status.textContent = "Starting the server. The first search can take a few seconds…";
+  }, 1500);
+  try {
+    const response = await fetch("ask?q=" + encodeURIComponent(q), { signal: request.signal });
+    if (!response.ok) throw new Error(response.status);
+    render(await response.json());
+    const top = status.getBoundingClientRect().top;
+    if (top < 0 || top > innerHeight * .6) status.scrollIntoView({ behavior: "smooth" });
+  } catch (error) {
+    if (request.signal.aborted) return;
+    results.replaceChildren();
+    status.textContent = "The search didn't go through. Please try again in a moment.";
+  } finally {
+    clearTimeout(slow);
+    if (current === request) results.removeAttribute("aria-busy");
+  }
+}
+
+// Every search has its own link, so a result can be shared and the back button works.
+function go(q) {
+  history.pushState(null, "", "?q=" + encodeURIComponent(q));
+  search(q);
+}
+function fromAddress() {
+  const q = (new URLSearchParams(location.search).get("q") || "").trim().slice(0, 300);
+  if (q) return search(q);
+  current?.abort();
+  input.value = status.textContent = "";
+  results.replaceChildren();
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const q = input.value.trim();
+  if (q) go(q);
+});
+document.querySelector(".examples").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (button) go(button.dataset.q);
+});
+addEventListener("popstate", fromAddress);
+fetch("health").catch(() => {});   // wake a sleeping server while the visitor reads
+fromAddress();
+</script>
+</body>
+</html>

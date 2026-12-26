@@ -25,6 +25,9 @@ dependencies = [
 [project.optional-dependencies]
 # Neural embedders, cross-encoders and ColBERT-style late interaction
 models = ["sentence-transformers>=3.0", "transformers>=4.40", "torch>=2.2"]
+# The same models without PyTorch (used by the live demo). tokenizers 1.0 removed the
+# encode_batch / enable_padding API, and transformers 5 still needs 0.x as well.
+onnx = ["onnxruntime>=1.17", "tokenizers>=0.20,<1"]
 # Approximate nearest-neighbour index
 faiss = ["faiss-cpu>=1.8"]
 # Claude-powered LLM reranker + grounded generator with citations
@@ -32,7 +35,7 @@ llm = ["anthropic>=1,<2"]
 # REST API
 api = ["fastapi>=0.110", "uvicorn>=0.29"]
 dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.5", "httpx>=0.27"]
-all = ["hybrid-rag[models,faiss,llm,api]"]
+all = ["hybrid-rag[models,onnx,faiss,llm,api]"]
 
 [project.scripts]
 hybrid-rag = "hybrid_rag.cli:main"
