@@ -83,7 +83,7 @@ Same arguments always give the same data (all randomness derives from `seed`).
 | Ingestion | `tests/test_ingest.py` | every format, front matter, error accounting, duplicate ids, size cap, hidden files; **Markdown round-trip preserves ids and metadata so qrels still line up** |
 | Integration | `tests/test_ingest.py`, `tests/test_pipeline.py` | CLI `mock -> ingest -> eval`, `/index` + `/search` through FastAPI, YAML configs build and run |
 | CLI & API UX | `tests/test_cli.py`, `tests/test_api.py` | every command/option has help; errors are one-line messages with hints and exit code 1; colour only when allowed; BEIR download progress, cleanup and zip-slip refusal; web page served; `/index` append/upsert and validation; 503 on an empty index; CORS opt-in; `read_only` leaves out `/index` |
-| Live demo | `tests/test_demo.py`, `tests/test_onnx_models.py` | every example question on the page finds the right article with the real models; the site can't be written to; limits on request size (needs `python scripts/download_models.py`) |
+| Live demo | `tests/test_demo.py`, `tests/test_onnx_models.py` | every example question on the page finds the right article with the real models, with a margin for differences between processors; the site can't be written to; limits on request size (needs `python scripts/download_models.py`) |
 | Claude | `tests/test_claude_sdk.py`, `tests/test_claude_generation.py` | the real `anthropic` SDK against a mock HTTP transport: request bodies (model, fallbacks beta, structured-output schema, citation documents) and response parsing, with no network and no spend |
 | Models | `-m models` | real cross-encoder end to end (downloads ~90 MB) |
 

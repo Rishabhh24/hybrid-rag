@@ -21,8 +21,9 @@ EXAMPLES = {
 
 @pytest.fixture(scope="module")
 def client():
-    for package in ("fastapi", "onnxruntime", "tokenizers"):
-        pytest.importorskip(package)
+    pytest.importorskip("fastapi")
+    pytest.importorskip("tokenizers")
+    pytest.importorskip("onnxruntime", minversion="1.32")     # see the onnx extra in pyproject.toml
     if not (ROOT / "models").is_dir():
         pytest.skip("run `python scripts/download_models.py` first")
     from fastapi.testclient import TestClient
@@ -47,6 +48,18 @@ def test_page_offers_exactly_the_examples_tested_here():
 def test_every_example_finds_the_right_article(client, question, expected):
     final = ask(client, question)["final"]
     assert (final[0]["title"] if final else None) == expected
+
+
+@pytest.mark.parametrize("shift", [-0.01, 0.01])
+def test_examples_stay_clear_of_the_similarity_limits(client, monkeypatch, shift):
+    """Scores differ a little between processors, so no example may depend on a hair's breadth."""
+    import app as demo
+
+    monkeypatch.setattr(demo, "MIN_BEST", demo.MIN_BEST + shift)
+    monkeypatch.setattr(demo, "MIN_OTHERS", demo.MIN_OTHERS + shift)
+    for question, expected in EXAMPLES.items():
+        final = ask(client, question)["final"]
+        assert (final[0]["title"] if final else None) == expected, question
 
 
 def test_examples_show_what_each_part_adds(client):

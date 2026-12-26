@@ -41,6 +41,8 @@ hybrid-rag serve                    # open http://127.0.0.1:8000/ for the search
 
 ## Live demo site
 
+**Try it: [hybrid-rag-iota.vercel.app](https://hybrid-rag-iota.vercel.app)**
+
 `app.py` and `public/index.html` are a small public site for this project: one search box, a few
 example questions, and a side-by-side view of what keyword search, meaning search and the reranker
 each did with the question. It runs the neural pipeline in
@@ -346,7 +348,7 @@ docker run -p 8000:8000 hybrid-rag                # search page at http://localh
 ## Development
 
 ```bash
-make test        # 138 offline tests, ~5 s (the demo's own tests are skipped until `make demo` has run once)
+make test        # 140 offline tests, ~5 s (the demo's own tests are skipped until `make demo` has run once)
 make test-all    # + tests that download small models
 make lint
 make bench       # offline ablation on the sample set

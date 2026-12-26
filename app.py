@@ -18,10 +18,11 @@ from hybrid_rag.api import create_app
 
 ROOT = Path(__file__).resolve().parent
 TOP = 3
-# Articles less similar to the question than this are left out, and if that is all of them, the
-# library doesn't cover it. Chosen on 74 real and 43 off-topic questions: it refuses none of the
-# real ones and 37 of the others.
-MIN_SIMILARITY = 0.58
+# The library covers a question if its most similar article reaches MIN_BEST. The reranker then
+# reads every article that reaches MIN_OTHERS. Chosen on 74 real and 43 off-topic questions: no real
+# one is refused, and 36 or 37 of the others are. The same article can score 0.02 higher or lower on
+# another processor, so the page's examples have to stay clear of both limits.
+MIN_BEST, MIN_OTHERS = 0.58, 0.55
 
 pipeline = build_pipeline(load_config(ROOT / "configs" / "demo.yaml"))
 pipeline.index(load_dataset("sample").corpus)
@@ -46,7 +47,8 @@ def ask(q: Annotated[str, Query(min_length=1, max_length=300, description="The q
     started = perf_counter()
     # every article with its rank from each method; the reranker then reads only the best few
     articles = pipeline.retriever.search(q, len(pipeline.retriever))
-    close = [r for r in articles if r.scores["dense"] >= MIN_SIMILARITY]
+    covered = any(r.scores["dense"] >= MIN_BEST for r in articles)
+    close = [r for r in articles if covered and r.scores["dense"] >= MIN_OTHERS]
     final = pipeline.reranker.rerank(q, close[:pipeline.retrieve_k], TOP)
     # answers only change with a new deploy, so let the CDN answer repeated questions
     response.headers["Cache-Control"] = "public, max-age=0, s-maxage=86400"
