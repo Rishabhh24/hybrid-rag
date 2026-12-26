@@ -19,12 +19,15 @@ jobs:
 
   live-demo:                             # the demo's tests on the exact packages Vercel installs
     runs-on: ubuntu-latest
+    env:
+      UV_SYSTEM_PYTHON: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install --no-deps -r requirements-demo.txt .
+      - run: grep -m1 "model name" /proc/cpuinfo   # 8-bit models can behave differently per CPU
+      - run: pip install uv && sh scripts/install_demo.sh
       - run: pip install pytest httpx
       - run: python scripts/download_models.py
       - run: pytest tests/test_demo.py

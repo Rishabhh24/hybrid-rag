@@ -27,7 +27,13 @@ dependencies = [
 models = ["sentence-transformers>=3.0", "transformers>=4.40", "torch>=2.2"]
 # The same models without PyTorch (used by the live demo). tokenizers 1.0 removed the
 # encode_batch / enable_padding API, and transformers 5 still needs 0.x as well.
-onnx = ["onnxruntime>=1.17", "tokenizers>=0.20,<1"]
+# Before 1.32, onnxruntime can give wrong results with 8-bit models on some Intel servers
+# (microsoft/onnxruntime#33258). Python 3.10 has no fixed version.
+onnx = [
+    "onnxruntime>=1.32; python_version >= '3.11'",
+    "onnxruntime>=1.17; python_version < '3.11'",
+    "tokenizers>=0.20,<1",
+]
 # Approximate nearest-neighbour index
 faiss = ["faiss-cpu>=1.8"]
 # Claude-powered LLM reranker + grounded generator with citations
