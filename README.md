@@ -39,12 +39,33 @@ hybrid-rag serve                    # open http://127.0.0.1:8000/ for the search
 
 ![The built-in search page: a cited answer above ranked passages, each with its rank at every stage](docs/images/web-ui.png)
 
+## Live demo site
+
+`app.py` and `public/index.html` are a small public site for this project: one search box, a few
+example questions, and a side-by-side view of what keyword search, meaning search and the reranker
+each did with the question. It runs the neural pipeline in
+[configs/demo.yaml](configs/demo.yaml) on the bundled 44-article library.
+
+```bash
+pip install -e ".[api,onnx]"        # in an environment made by uv: uv pip install -e ".[api,onnx]"
+make demo                           # downloads the models once (57 MB), then serves
+                                    # http://localhost:8000/  (port taken? make demo PORT=8010)
+```
+
+It needs no API key and no PyTorch: the models run on ONNX Runtime in about 200 MB of memory. The
+site is read-only (`create_app(pipeline, read_only=True)` leaves out `POST /index`), and it says so
+when nothing in the library is close to the question.
+
+**Deploying:** import the repository at [vercel.com/new](https://vercel.com/new) and press Deploy.
+[vercel.json](vercel.json) holds all the settings, and every later push to `main` redeploys.
+
 ## Install
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,api]"            # offline core
 pip install -e ".[models]"             # + sentence-transformers (BGE, cross-encoders, ColBERT)
+pip install -e ".[onnx]"               # + the BGE and MiniLM models without PyTorch (small servers)
 pip install -e ".[llm]"                # + Claude reranker / generator (anthropic SDK)
 pip install -e ".[all,dev]"            # everything (incl. faiss-cpu)
 ```
@@ -103,9 +124,9 @@ for c in resp.answer.citations:
 |---|---|
 | **Chunking** | `FixedSizeChunker`, `SentenceChunker`, `RecursiveChunker` (chunks keep `parent_id`) |
 | **Lexical** | `BM25Retriever` - numpy inverted index; Okapi, BM25+, BM25L; title field boosting; save/load |
-| **Dense** | `DenseRetriever` + `SentenceTransformerEmbedder` (BGE/E5/nomic prefixes auto-applied), `HashingEmbedder` (offline), `CachedEmbedder`; exact numpy or FAISS HNSW index |
+| **Dense** | `DenseRetriever` + `SentenceTransformerEmbedder` (BGE/E5/nomic prefixes auto-applied), `OnnxEmbedder` (no PyTorch), `HashingEmbedder` (offline), `CachedEmbedder`; exact numpy or FAISS HNSW index |
 | **Fusion** | `reciprocal_rank_fusion`, `weighted_fusion` (minmax/zscore/dbsf), `distribution_based_fusion`, `comb_sum`, `comb_mnz`; query-aware dynamic alpha |
-| **Rerankers** | `HeuristicReranker`, `ColBERTReranker` (MaxSim; HF or hashing token encoders), `CrossEncoderReranker` (MiniLM, BGE, BGE-M3, mxbai, Jina presets), `HTTPReranker` (TEI), `LLMPointwiseReranker`, `LLMListwiseReranker` (Claude), `MMRReranker`, `CascadeReranker`, `EnsembleReranker` |
+| **Rerankers** | `HeuristicReranker`, `ColBERTReranker` (MaxSim; HF or hashing token encoders), `CrossEncoderReranker` (MiniLM, BGE, BGE-M3, mxbai, Jina presets), `OnnxCrossEncoderReranker` (no PyTorch), `HTTPReranker` (TEI), `LLMPointwiseReranker`, `LLMListwiseReranker` (Claude), `MMRReranker`, `CascadeReranker`, `EnsembleReranker` |
 | **Generation** | `ClaudeGenerator` (citations, streaming, refusal fallbacks), `ExtractiveGenerator` (offline) |
 | **Ingestion** | `load_documents` / `ingest_path` for `.md .txt .jsonl .json .csv` (YAML front matter, nested metadata, error accounting, duplicate-id guard) |
 | **Mock data** | `generate_mock_dataset` - deterministic synthetic KB with graded qrels and four query kinds (exact / exact+service / paraphrase / typo) |
@@ -289,6 +310,7 @@ docker run -p 8000:8000 hybrid-rag                # search page at http://localh
 | `configs/hybrid_heuristic.yaml` | BM25 + hashing dense, RRF, heuristic reranker | - |
 | `configs/hybrid_weighted_dynamic.yaml` | weighted fusion with per-query alpha, ColBERT (hashing) | - |
 | `configs/hybrid_crossencoder.yaml` | sentence chunking, BM25 + BGE, RRF, cross-encoder -> MMR | `[models]` |
+| `configs/demo.yaml` | the live demo: BM25 + BGE, weighted 0.3/0.7, cross-encoder, all on ONNX Runtime | `[onnx]` |
 | `configs/hybrid_claude.yaml` | BM25 + BGE, RRF, cross-encoder -> Claude listwise, Claude answer | `[models,llm]` |
 
 ## Examples
@@ -322,7 +344,7 @@ docker run -p 8000:8000 hybrid-rag                # search page at http://localh
 ## Development
 
 ```bash
-make test        # 121 offline tests, ~3 s
+make test        # 138 offline tests, ~5 s (the demo's own tests are skipped until `make demo` has run once)
 make test-all    # + tests that download small models
 make lint
 make bench       # offline ablation on the sample set

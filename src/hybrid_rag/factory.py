@@ -79,6 +79,10 @@ def build_reranker(cfg: dict[str, Any] | str | None) -> Reranker | None:
         from .rerankers.cross_encoder import CrossEncoderReranker
 
         return CrossEncoderReranker(**kw)
+    if kind == "onnx_cross_encoder":
+        from .onnx_models import OnnxCrossEncoderReranker
+
+        return OnnxCrossEncoderReranker(**kw)
     if kind == "colbert":
         enc = kw.pop("encoder", None)
         encoder = HFTokenEncoder(**enc) if isinstance(enc, dict) else None

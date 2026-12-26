@@ -143,4 +143,8 @@ def get_embedder(name: str = "hashing", **kwargs) -> Embedder:
         return HashingEmbedder(**kwargs)
     if name in ("sentence-transformers", "st"):
         return SentenceTransformerEmbedder(**kwargs)
+    if name == "onnx":
+        from .onnx_models import OnnxEmbedder
+
+        return OnnxEmbedder(**kwargs)
     raise ValueError(f"unknown embedder {name!r}")

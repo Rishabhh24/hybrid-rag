@@ -10,3 +10,5 @@ data/mock/
 results/*.log
 .env
 .DS_Store
+models/
+.vercel/

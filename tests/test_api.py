@@ -108,3 +108,15 @@ def test_api_cors_is_opt_in():
     opened = _client(pipe, cors_origins=["http://localhost:3000"]).options(
         "/search", headers=preflight)
     assert opened.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+def test_api_read_only_leaves_out_the_write_endpoint(sample):
+    client = _client(RAGPipeline(BM25Retriever()).index(sample.corpus), read_only=True,
+                     page="<h1>my page</h1>")
+    r = client.post("/index", json={"documents": [{"id": "x", "text": "replaced"}]})
+    assert r.status_code == 404
+    assert client.get("/health").json()["documents"] == len(sample.corpus)
+    spec = client.get("/openapi.json").json()
+    assert "/index" not in spec["paths"] and "/index" not in spec["info"]["description"]
+    assert client.post("/search", json={"query": "redis"}).json()["results"]
+    assert client.get("/").text == "<h1>my page</h1>"

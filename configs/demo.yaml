@@ -1,0 +1,20 @@
+# The live demo (app.py): neural hybrid search without PyTorch, small enough for a free host.
+# Needs: pip install -e ".[api,onnx]" && python scripts/download_models.py
+# Run from the repository root (model paths are relative to it).
+#
+# max_length and batch_size protect a small public server. No article plus question comes near
+# 192 tokens, and with the defaults two oversized requests at once could fill 2 GB of memory.
+retriever:
+  type: hybrid
+  fusion: weighted                     # BGE is the stronger half here, so it gets more weight
+  weights: {bm25: 0.3, dense: 0.7}
+  components:
+    bm25: {type: bm25}
+    dense:
+      type: dense
+      embedder: {type: onnx, path: models/bge-small-en-v1.5, max_length: 192, batch_size: 4}
+reranker: {type: onnx_cross_encoder, path: models/ms-marco-MiniLM-L-6-v2, max_length: 192, batch_size: 4}
+generator: {type: extractive}
+pipeline:
+  retrieve_k: 12                       # articles the cross-encoder reads per question
+  rerank_k: 3

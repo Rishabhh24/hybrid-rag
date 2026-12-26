@@ -49,12 +49,18 @@ def pipeline_info(pipeline: RAGPipeline) -> dict[str, Any]:
     }
 
 
-def create_app(pipeline: RAGPipeline, cors_origins: Sequence[str] | None = None):
+def create_app(pipeline: RAGPipeline, cors_origins: Sequence[str] | None = None,
+               read_only: bool = False, page: str | None = None):
     """Build the FastAPI app around an (optionally already indexed) pipeline.
 
     ``cors_origins`` - browser origins allowed to call the API from another site
     (e.g. ``["http://localhost:3000"]``, or ``["*"]``). Off by default; the built-in
     page at ``/`` is same-origin and never needs it.
+
+    ``read_only`` - leave out ``POST /index``. Use it for any public deployment: the
+    endpoint has no login, so otherwise every visitor can replace the content.
+
+    ``page`` - HTML to serve at ``/`` instead of the built-in search page.
     """
     try:
         from fastapi import FastAPI, HTTPException
@@ -99,14 +105,17 @@ def create_app(pipeline: RAGPipeline, cors_origins: Sequence[str] | None = None)
             "documents": [{"id": "runbook-42", "text": "Rotate TLS certs with ...",
                            "metadata": {"title": "Certificate rotation"}}]}]}}
 
-    app = FastAPI(title="hybrid-rag", version=__version__, description=API_DESCRIPTION)
+    description = "\n".join(line for line in API_DESCRIPTION.splitlines()
+                            if not (read_only and "/index" in line))
+    app = FastAPI(title="hybrid-rag", version=__version__, description=description)
     if cors_origins:
         from fastapi.middleware.cors import CORSMiddleware
 
         app.add_middleware(CORSMiddleware, allow_origins=list(cors_origins),
                            allow_methods=["GET", "POST"], allow_headers=["*"])
 
-    page = files("hybrid_rag").joinpath("web/index.html").read_text(encoding="utf-8")
+    if page is None:
+        page = files("hybrid_rag").joinpath("web/index.html").read_text(encoding="utf-8")
 
     def require_index() -> None:
         if len(pipeline.retriever) == 0:
@@ -147,6 +156,9 @@ def create_app(pipeline: RAGPipeline, cors_origins: Sequence[str] | None = None)
         except LLMError as e:
             raise HTTPException(502, f"generation failed: {e}") from e
         return resp.to_dict(req.include_text)
+
+    if read_only:
+        return app
 
     @app.post("/index", summary="Replace the index or add documents",
               responses={422: {"description": "Invalid request, e.g. duplicate ids"}})

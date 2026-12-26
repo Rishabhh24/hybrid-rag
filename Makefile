@@ -1,4 +1,4 @@
-.PHONY: mock install install-all test test-all lint bench bench-models bench-scifact serve clean
+.PHONY: mock install install-all test test-all lint bench bench-models bench-scifact serve demo clean
 
 install:            ## core + dev (offline: numpy, pyyaml)
 	pip install -e ".[dev,api]"
@@ -13,7 +13,7 @@ test-all:           ## includes tests that download model weights
 	pytest
 
 lint:
-	ruff check src tests benchmarks examples
+	ruff check src tests benchmarks examples scripts app.py
 
 bench:              ## offline ablation on the bundled sample
 	python benchmarks/run_benchmark.py
@@ -32,6 +32,11 @@ bench-scifact:      ## BEIR SciFact (5k docs, 300 queries) with neural models
 
 serve:              ## search page at http://localhost:8000/ , API docs at /docs
 	hybrid-rag serve --config configs/hybrid_heuristic.yaml --host 0.0.0.0 --port 8000
+
+PORT ?= 8000
+demo:               ## the public demo site at http://localhost:8000/ (downloads 57 MB once; PORT=8010 to move it)
+	python scripts/download_models.py
+	uvicorn app:app --port $(PORT)
 
 clean:
 	rm -rf .pytest_cache .ruff_cache build dist *.egg-info **/__pycache__
