@@ -1,14 +1,15 @@
-# The exact packages Vercel installs for the live demo (Python 3.12 on Linux).
+# The exact packages for the live demo on Vercel (Python 3.12 on Linux), installed by
+# scripts/install_demo.sh.
 #
-# Vercel allows 225 MB for the whole site and uses about 25 MB of that itself, so this list
-#   - stays on ONNX Runtime 1.28, because 1.32 is 20 MB bigger
-#   - leaves out huggingface-hub (18 MB with its own dependencies), which tokenizers
-#     only needs for downloading models
+# Keep onnxruntime at 1.32 or later. Older versions can give wrong results with 8-bit models on
+# some Intel servers: https://github.com/microsoft/onnxruntime/pull/33258
+#
+# Vercel allows 225 MB for the whole site and uses about 25 MB of that itself. This list leaves out
+# huggingface-hub (18 MB with its own dependencies), which tokenizers only needs for downloads.
 #
 # To update it:
 #   uv pip compile pyproject.toml --extra api --extra onnx --python-version 3.12 \
-#     --python-platform linux --excludes <(echo huggingface-hub) -c <(echo "onnxruntime<1.29") \
-#     --no-header --no-annotate
+#     --python-platform linux --excludes <(echo huggingface-hub) --no-header --no-annotate
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
@@ -18,7 +19,7 @@ flatbuffers==26.12.11
 h11==0.16.0
 idna==3.22
 numpy==2.5.5
-onnxruntime==1.28.0
+onnxruntime==1.32.0
 opentelemetry-api==1.46.2
 packaging==26.4
 protobuf==7.37.1

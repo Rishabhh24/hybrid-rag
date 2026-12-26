@@ -21,8 +21,9 @@ EXAMPLES = {
 
 @pytest.fixture(scope="module")
 def client():
-    for package in ("fastapi", "onnxruntime", "tokenizers"):
-        pytest.importorskip(package)
+    pytest.importorskip("fastapi")
+    pytest.importorskip("tokenizers")
+    pytest.importorskip("onnxruntime", minversion="1.32")     # see the onnx extra in pyproject.toml
     if not (ROOT / "models").is_dir():
         pytest.skip("run `python scripts/download_models.py` first")
     from fastapi.testclient import TestClient
